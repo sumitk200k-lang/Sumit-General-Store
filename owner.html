@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owner - Sumit General Store</title>
+<style>
+ body{font-family:sans-serif;margin:0;background:#f4f4f4}
+ header{background:#222;color:#fff;padding:14px;text-align:center;font-size:20px}
+ section{background:#fff;margin:10px;padding:12px;border-radius:10px}
+ input{padding:10px;margin:4px 0;width:100%;box-sizing:border-box;font-size:15px}
+ button{background:#1b8a3a;color:#fff;border:0;padding:8px 14px;border-radius:8px;font-size:15px;margin:2px}
+ .red{background:#c62828}
+ .order{border-left:5px solid #1b8a3a;margin:8px 0;padding:8px;background:#fafafa}
+ .done{opacity:.5;border-left-color:#999}
+ a{color:#0b57d0}
+</style>
+</head>
+<body>
+<header>Owner Panel</header>
+
+<section id="loginBox">
+ <input id="email" placeholder="Email" type="email">
+ <input id="pass" placeholder="Password" type="password">
+ <button onclick="login()">Login</button>
+ <div id="err" style="color:red"></div>
+</section>
+
+<div id="panel" style="display:none">
+ <section>
+  <b>Naya saman jodo</b>
+  <input id="pname" placeholder="Saman ka naam (jaise Garam Masala)">
+  <input id="pprice" placeholder="Rate (Rs)" type="number">
+  <button onclick="addProduct()">Jodo</button>
+ </section>
+ <section>
+  <b>Aapka saman aur rate</b>
+  <div id="plist"></div>
+ </section>
+ <section>
+  <b>Orders</b>
+  <div id="olist"></div>
+ </section>
+ <button class="red" onclick="logout()" style="margin:10px">Logout</button>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, onValue, push, set, remove, update, onChildAdded } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDTtrVvp6xfSuqH1lxHSutrCf6_3hrtdIk",
+  authDomain: "sumit-general-store.firebaseapp.com",
+  databaseURL: "https://sumit-general-store-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "sumit-general-store",
+  storageBucket: "sumit-general-store.firebasestorage.app",
+  messagingSenderId: "410274972139",
+  appId: "1:410274972139:web:4bbeee6cbf4a00fa0799ae"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+const auth = getAuth(app);
+let started = false;
+
+window.login = () => {
+  signInWithEmailAndPassword(auth, email.value, pass.value)
+    .catch(() => { err.innerText = "Email ya password galat hai"; });
+};
+window.logout = () => signOut(auth);
+
+onAuthStateChanged(auth, user => {
+  loginBox.style.display = user ? "none" : "block";
+  panel.style.display = user ? "block" : "none";
+  if (user && !started) { started = true; start(); }
+});
+
+window.addProduct = () => {
+  const n = pname.value.trim(), p = Number(pprice.value);
+  if (!n || !p) return;
+  push(ref(db, "products"), { name: n, price: p });
+  pname.value = ""; pprice.value = "";
+};
+window.changePrice = (id, old) => {
+  const p = prompt("Naya rate (Rs):", old);
+  if (p) update(ref(db, "products/" + id), { price: Number(p) });
+};
+window.delProduct = id => { if (confirm("Hata dein?")) remove(ref(db, "products/" + id)); };
+window.markDone = id => update(ref(db, "orders/" + id), { status: "done" });
+
+function start() {
+  onValue(ref(db, "products"), snap => {
+    const d = snap.val() || {};
+    plist.innerHTML = Object.entries(d).map(([id, p]) =>
+      `<div>${p.name} - Rs ${p.price}
+       <button onclick="changePrice('${id}',${p.price})">Rate badlo</button>
+       <button class="red" onclick="delProduct('${id}')">Hatao</button></div>`).join("") || "Abhi koi saman nahi";
+  });
+
+  let first = true;
+  onValue(ref(db, "orders"), snap => {
+    const d = snap.val() || {};
+    const rows = Object.entries(d).sort((a, b) => b[1].time - a[1].time);
+    olist.innerHTML = rows.map(([id, o]) => {
+      const items = (o.items || []).map(i => `${i.name} x ${i.qty}`).join(", ");
+      const map = `https://www.google.com/maps?q=${o.lat},${o.lng}`;
+      return `<div class="order ${o.status === 'done' ? 'done' : ''}">
+        <b>${o.name}</b> - <a href="tel:${o.phone}">${o.phone}</a><br>
+        ${items}<br><b>Total: Rs ${o.total}</b><br>
+        Pata: ${o.addr || '-'}<br>
+        <a href="${map}" target="_blank">Location Maps mein kholo</a><br>
+        ${o.status === 'done' ? 'Ho gaya' : `<button onclick="markDone('${id}')">Ho gaya</button>`}
+      </div>`;
+    }).join("") || "Abhi koi order nahi";
+    if (!first) { try { new Audio("https://actions.google.com/sounds/v1/alarms/beep_short.ogg").play(); } catch (e) {} }
+    first = false;
+  });
+}
+</script>
+</body>
+</html>
