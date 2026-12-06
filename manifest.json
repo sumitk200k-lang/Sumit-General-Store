@@ -1,0 +1,9 @@
+{
+  "name": "Sumit General Store",
+  "short_name": "Sumit Store",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1b8a3a",
+  "icons": []
+}
