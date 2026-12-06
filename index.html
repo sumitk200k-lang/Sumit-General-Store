@@ -1,0 +1,28 @@
+ }
+
+window.placeOrder = () => {
+  const msg = document.getElementById("msg");
+  const name = document.getElementById("name").value.trim();
+  const phone = document.getElementById("phone").value.trim();
+  const addr = document.getElementById("addr").value.trim();
+  const items = Object.entries(cart).filter(([id,q])=>q>0 && products[id])
+    .map(([id,q])=>({name:products[id].name, price:products[id].price, qty:q}));
+  if(!items.length){ msg.innerText="Pehle saman chuniye"; return; }
+  if(!name || !phone){ msg.innerText="Naam aur phone likhiye"; return; }
+  msg.innerText = "Location le rahe hain...";
+  navigator.geolocation.getCurrentPosition(pos => {
+    const lat = pos.coords.latitude, lng = pos.coords.longitude;
+    if(STORE_LAT !== 0 && km(STORE_LAT,STORE_LNG,lat,lng) > MAX_KM){
+      msg.innerText = "Maaf kijiye, aap hamare delivery area ke bahar hain."; return;
+    }
+    const total = items.reduce((s,i)=>s+i.price*i.qty,0);
+    push(ref(db,"orders"), {name, phone, addr, items, total, lat, lng, time: Date.now(), status:"new"})
+      .then(()=>{ msg.innerText="Order mil gaya! Sumit General Store jaldi aapse sampark karega."; cart={}; draw(); })
+      .catch(()=>{ msg.innerText="Kuch gadbad hui, dobara try karein."; });
+  }, () => {
+    msg.innerText = "Order ke liye location ki permission dena zaroori hai.";
+  });
+};
+</script>
+</body>
+</html>
